@@ -4,22 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-### Fixed
-- Freeze approval metadata and snapshot action arguments to prevent mutation and nonce replacement.
-- Reject lossy signed-token argument encoding, malformed payloads and reconstructed actions that differ from signed fields.
-- Prevent a caller-provided clock from reviving an expired approval.
-- Detect direct same-module helper chains reaching `grant()` and simple assignments of dynamically built instruction strings.
+## [0.1.0] - 2026-12-12
 
 ### Added
 - Optional `exposure=` on toolset checks and adapters for declared non-tool agent context.
 - Regression tests for approval mutation, replay, indirect lint findings and context exposure.
-
-### Documentation
-- Clarify heuristic coverage, trusted action classes, replay-store assumptions and token context binding.
-
-## [0.1.0] - 2026-12-12
-
-### Added
 - Approvals: expiry (`ttl`, default 15 minutes), nonces, thread-safe single use through a pluggable `ApprovalStore` (`MemoryApprovalStore` by default), HMAC-SHA256 signed tokens via `Approved.seal()` and `unseal()` for pause-and-resume flows, and audit records on the `agentypes.audit` logger.
 - New exceptions `ApprovalError`, `ApprovalExpired`, `ApprovalInvalid`.
 - Toolset policy returns structured `Violation`s with codes AP001 to AP003; `find_violations()` reports without raising; `PolicyError.violations`.
@@ -40,7 +29,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Minimum dependency versions are now the lowest that pass the test suite in a fresh environment: `pydantic-ai-slim>=1.32`, `openai-agents>=0.8` (first with `needs_approval`), `langchain-core>=1.3`, `pydantic>=2.11`, `mcp>=1.11`. CI tests them on every push.
 
 ### Fixed
+- Freeze approval metadata and snapshot action arguments to prevent mutation and nonce replacement.
+- Reject lossy signed-token argument encoding, malformed payloads and reconstructed actions that differ from signed fields.
+- Prevent a caller-provided clock from reviving an expired approval.
+- Detect direct same-module helper chains reaching `grant()` and simple assignments of dynamically built instruction strings.
 - `Fenced` tool results now have a pydantic schema, so frameworks no longer warn when describing them.
+
+### Documentation
+- Clarify heuristic coverage, trusted action classes, replay-store assumptions and token context binding.
 
 ## [0.0.1] - 2026-12-11
 

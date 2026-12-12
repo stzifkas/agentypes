@@ -185,13 +185,16 @@ def unseal(token: str, action_type: type[A], *, key: bytes) -> Approved[A]:
         body, sig = token.split(".")
         if not hmac.compare_digest(_unb64(sig), _sign(key, body)):
             raise ApprovalInvalid("bad signature")
-        payload = json.loads(_unb64(body))
+        decoded = json.loads(_unb64(body))
     except ApprovalInvalid:
         raise
     except Exception as e:
         raise ApprovalInvalid(f"malformed approval token: {e}") from e
     try:
-        if not isinstance(payload, dict) or type(payload.get("v")) is not int or payload["v"] != 1:
+        if not isinstance(decoded, dict):
+            raise ApprovalInvalid("unsupported token version")
+        payload = cast(dict[str, Any], decoded)
+        if type(payload.get("v")) is not int or payload["v"] != 1:
             raise ApprovalInvalid("unsupported token version")
         if payload["type"] != _type_name_of(action_type):
             raise ApprovalInvalid(f"token approves {payload['type']}, not {_type_name_of(action_type)}")

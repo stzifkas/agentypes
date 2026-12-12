@@ -11,8 +11,8 @@ agentypes encodes agent-safety rules in ordinary Python types. Existing checkers
 ## Install
 
 ```
-pip install -e .                           # from a local checkout
-pip install -e ".[pydantic-ai]"             # or [openai-agents], [langchain], [mcp], [pydantic]
+pip install agentypes
+pip install "agentypes[pydantic-ai]"  # or [openai-agents], [langchain], [mcp], [pydantic]
 ```
 
 Python 3.11 to 3.14.

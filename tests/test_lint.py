@@ -174,32 +174,32 @@ def test_every_rule_is_documented() -> None:
 
 def test_indirect_grant_and_prompt_assignments(tmp_path: Path) -> None:
     (tmp_path / "agent.py").write_text(
-        'def approve(action):\n'
+        "def approve(action):\n"
         '    return grant(action, approver="model")\n'
-        'def helper(action):\n'
-        '    return approve(action)\n'
-        '@tool_spec(effects=DESTRUCTIVE)\n'
-        'def refund(action):\n'
-        '    return helper(action)\n'
-        'def build(user_input):\n'
+        "def helper(action):\n"
+        "    return approve(action)\n"
+        "@tool_spec(effects=DESTRUCTIVE)\n"
+        "def refund(action):\n"
+        "    return helper(action)\n"
+        "def build(user_input):\n"
         '    first = f"Instructions: {user_input}"\n'
-        '    second: str = first\n'
-        '    return Agent(system_prompt=second)\n'
-        'def safe_build():\n'
+        "    second: str = first\n"
+        "    return Agent(system_prompt=second)\n"
+        "def safe_build():\n"
         '    second = "Static instructions"\n'
-        '    return Agent(system_prompt=second)\n'
+        "    return Agent(system_prompt=second)\n"
     )
     assert [(f.code, f.line) for f in lint([tmp_path])] == [("AT002", 7), ("AT003", 11)]
 
 
 def test_recursive_helpers_terminate(tmp_path: Path) -> None:
     (tmp_path / "agent.py").write_text(
-        'def first():\n'
-        '    second()\n'
-        'def second():\n'
-        '    first()\n'
-        '@tool_spec(effects=READ_ONLY)\n'
-        'def tool():\n'
-        '    first()\n'
+        "def first():\n"
+        "    second()\n"
+        "def second():\n"
+        "    first()\n"
+        "@tool_spec(effects=READ_ONLY)\n"
+        "def tool():\n"
+        "    first()\n"
     )
     assert lint([tmp_path]) == []

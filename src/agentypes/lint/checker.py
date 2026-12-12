@@ -116,6 +116,7 @@ def _grant_helpers(tree: ast.Module) -> set[str]:
             return reachable - {"grant"}
         reachable.update(added)
 
+
 def collect_brands(trees: Iterable[ast.Module]) -> set[str]:
     brands: set[str] = set()
     for tree in trees:
