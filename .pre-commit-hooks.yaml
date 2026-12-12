@@ -1,0 +1,9 @@
+- id: agentypes-lint
+  name: agentypes-lint
+  description: Check LLM-agent code for unsafe trust, prompt and approval patterns.
+  entry: agentypes-lint
+  language: python
+  types: [python]
+  # Brands are collected project-wide, so lint the whole tree, not only changed files.
+  pass_filenames: false
+  args: ["."]

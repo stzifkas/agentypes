@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --all-extras --locked
+      - run: uv run ruff check --output-format github
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pyright
+      - run: uv run ty check src examples
+      - run: uv run agentypes-lint --format github
+
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --all-extras --locked
+      - run: uv run pytest --cov --cov-report=term --cov-fail-under=90
+
+  checker-matrix:
+    name: Type-level rules (mypy / pyright / ty)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --all-extras --locked
+      - run: uv run python tests/run_checkers.py
+
+  lowest-deps:
+    name: Lowest supported dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.11"
+      - run: uv sync --all-extras --resolution lowest-direct
+      - run: uv run pytest -q
+
+  core-only:
+    name: Core without optional dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv build --wheel
+      - name: Import and lint with no extras installed
+        run: |
+          uv venv /tmp/bare
+          uv pip install --python /tmp/bare dist/*.whl
+          /tmp/bare/bin/python -c "import agentypes, agentypes.lint; print(agentypes.__version__)"
+          /tmp/bare/bin/agentypes-lint examples
+
+  build:
+    name: Build distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv build
+      - run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  sarif:
+    name: Code scanning (agentypes-lint SARIF)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - run: uv run agentypes-lint --format sarif --output agentypes.sarif --exit-zero
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: agentypes.sarif
+          category: agentypes-lint
