@@ -1,11 +1,4 @@
-"""Close the ``Any`` hole at the model boundary.
-
-Every SDK hands tool-call arguments over loosely typed: OpenAI as a JSON
-``str``, LangChain as ``dict[str, Any]``, Anthropic as ``dict[str, object]``.
-``json.loads`` returns ``Any``, and ``Any`` switches type checking off for
-everything downstream, brands included. Parse into a pydantic model instead:
-fields come out as plain ``str``/``int``, which cannot reach a branded sink.
-"""
+"""Parse model tool arguments into a typed Pydantic model."""
 
 from __future__ import annotations
 

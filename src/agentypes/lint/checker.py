@@ -57,6 +57,65 @@ def _is_dynamic_text(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format"
 
 
+_Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+def _scope_nodes(root: ast.AST) -> Iterator[ast.AST]:
+    pending = list(reversed(list(ast.iter_child_nodes(root))))
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        yield node
+        pending.extend(reversed(list(ast.iter_child_nodes(node))))
+
+
+def _dynamic_names(root: ast.AST, inherited: set[str]) -> set[str]:
+    names = set(inherited)
+    assignments: list[tuple[str, ast.expr]] = []
+    for node in _scope_nodes(root):
+        if isinstance(node, ast.Assign):
+            assignments.extend((t.id, node.value) for t in node.targets if isinstance(t, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            assignments.append((node.target.id, node.value))
+        elif (
+            isinstance(node, ast.AugAssign)
+            and isinstance(node.target, ast.Name)
+            and isinstance(node.op, (ast.Add, ast.Mod))
+        ):
+            names.add(node.target.id)
+    while True:
+        added = {name for name, value in assignments if _dynamic_expression(value, names)} - names
+        if not added:
+            return names
+        names.update(added)
+
+
+def _dynamic_expression(node: ast.AST, names: set[str]) -> bool:
+    return _is_dynamic_text(node) or (isinstance(node, ast.Name) and node.id in names)
+
+
+def _grant_helpers(tree: ast.Module) -> set[str]:
+    functions: dict[str, _Function] = {}
+    duplicates: set[str] = set()
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if stmt.name in functions:
+                duplicates.add(stmt.name)
+            functions[stmt.name] = stmt
+    calls = {
+        name: {n.func.id for n in _scope_nodes(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        | {"grant" for n in _scope_nodes(fn) if isinstance(n, ast.Call) and _name(n.func) == "grant"}
+        for name, fn in functions.items()
+        if name not in duplicates
+    }
+    reachable = {"grant"}
+    while True:
+        added = {name for name, callees in calls.items() if callees & reachable} - reachable
+        if not added:
+            return reachable - {"grant"}
+        reachable.update(added)
+
 def collect_brands(trees: Iterable[ast.Module]) -> set[str]:
     brands: set[str] = set()
     for tree in trees:
@@ -97,10 +156,12 @@ def _suppressions(source: str) -> dict[int, set[str] | None]:
 
 
 class _Checker(ast.NodeVisitor):
-    def __init__(self, path: str, brands: set[str], cfg: Config) -> None:
+    def __init__(self, path: str, brands: set[str], cfg: Config, tree: ast.Module) -> None:
         self.path, self.brands, self.cfg = path, brands, cfg
         self.findings: list[Finding] = []
         self.fn_stack: list[set[str]] = []
+        self.dynamic_stack = [_dynamic_names(tree, set())]
+        self.grant_helpers = _grant_helpers(tree)
 
     def add(self, node: ast.AST, code: str, message: str) -> None:
         if self.cfg.enabled(code):
@@ -113,7 +174,9 @@ class _Checker(ast.NodeVisitor):
         if decos & self.cfg.tool_decorators and "tool_spec" not in decos:
             self.add(node, "AT004", f"tool '{node.name}' has no @tool_spec; its effects and approval are undeclared")
         self.fn_stack.append(decos)
+        self.dynamic_stack.append(_dynamic_names(node, self.dynamic_stack[-1]))
         self.generic_visit(node)
+        self.dynamic_stack.pop()
         self.fn_stack.pop()
 
     visit_FunctionDef = _visit_fn
@@ -141,12 +204,14 @@ class _Checker(ast.NodeVisitor):
             self.add(node, "AT001", f"'{callee}(...)' mints a brand outside a @sanitizer function")
         if callee == "grant" and in_tool:
             self.add(node, "AT002", "grant() inside a model-callable tool lets the model approve itself")
+        elif in_tool and isinstance(node.func, ast.Name) and callee in self.grant_helpers:
+            self.add(node, "AT002", f"{callee}() reaches grant() from a model-callable tool")
         if callee == "Prompt" and isinstance(node.func, (ast.Name, ast.Attribute)) and node.args:
             first = node.args[0]
             if not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
                 self.add(node, "AT003", "Prompt(...) needs a string literal; use Prompt.compose(...) for runtime data")
         for kw in node.keywords:
-            if kw.arg in self.cfg.prompt_kwargs and _is_dynamic_text(kw.value):
+            if kw.arg in self.cfg.prompt_kwargs and _dynamic_expression(kw.value, self.dynamic_stack[-1]):
                 self.add(
                     kw.value,
                     "AT003",
@@ -186,7 +251,7 @@ def lint(paths: Iterable[str | Path], cfg: Config | None = None) -> list[Finding
             findings.append(Finding(str(f), line, 1, "AT000", "error", f"could not parse: {e}"))
     brands = collect_brands(t for _, _, t in parsed) | set(cfg.brands)
     for f, source, tree in parsed:
-        checker = _Checker(str(f), brands, cfg)
+        checker = _Checker(str(f), brands, cfg, tree)
         checker.visit(tree)
         noqa = _suppressions(source)
         for finding in checker.findings:

@@ -118,3 +118,13 @@ class SendArgs(BaseModel):
 def test_parse_args_from_every_sdk_shape() -> None:
     assert parse_args('{"to": "a@b.c", "body": "hi"}', SendArgs).to == "a@b.c"
     assert parse_args({"to": "a@b.c", "body": "hi"}, SendArgs).body == "hi"
+
+
+def test_agent_context_counts_toward_trifecta() -> None:
+    tools = [lookup_order, send_email]
+    assert find_violations(tools) == []
+    (violation,) = find_violations(tools, exposure=Exposure.UNTRUSTED_INPUT)
+    assert violation.code == "AP003"
+    assert "<agent context>" in violation.tools
+    with pytest.raises(PolicyError):
+        check_toolset(tools, exposure=Exposure.UNTRUSTED_INPUT)

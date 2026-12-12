@@ -1,6 +1,4 @@
-"""LangChain v1: builds tools plus the HumanInTheLoopMiddleware whose
-``interrupt_on`` map is derived from @tool_spec, so it cannot drift from the
-tool list (the usual failure: a new destructive tool nobody added to the dict)."""
+"""Derive LangChain tools and approval middleware from tool specs."""
 
 from __future__ import annotations
 
@@ -14,13 +12,13 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("agentypes.adapters.langchain needs: pip install 'agentypes[langchain]'") from e
 
-from ..effects import UNLABELED, check_toolset, spec_of
+from ..effects import UNLABELED, Exposure, check_toolset, spec_of
 
 
 def tools_with_gate(
-    *fns: Callable[..., Any], allow_unlabeled: bool = False
+    *fns: Callable[..., Any], allow_unlabeled: bool = False, exposure: Exposure = Exposure.NONE
 ) -> tuple[list[BaseTool], HumanInTheLoopMiddleware]:
-    check_toolset(fns, allow_unlabeled=allow_unlabeled)
+    check_toolset(fns, allow_unlabeled=allow_unlabeled, exposure=exposure)
     built: list[BaseTool] = []
     interrupt_on: dict[str, Any] = {}
     for fn in fns:

@@ -1,10 +1,4 @@
-"""MCP: publish your tools' effects as ToolAnnotations, and read remote ones.
-
-Annotations from a server you do not trust are ignored (the spec says hints
-from untrusted servers must not be relied on), which leaves MCP's worst-case
-defaults in force. Works with MCP Python SDK 1.x (camelCase fields) and 2.x
-(snake_case fields with camelCase aliases).
-"""
+"""MCP annotation conversion; ignore hints from untrusted servers."""
 
 from __future__ import annotations
 

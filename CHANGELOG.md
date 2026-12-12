@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- Freeze approval metadata and snapshot action arguments to prevent mutation and nonce replacement.
+- Reject lossy signed-token argument encoding, malformed payloads and reconstructed actions that differ from signed fields.
+- Prevent a caller-provided clock from reviving an expired approval.
+- Detect direct same-module helper chains reaching `grant()` and simple assignments of dynamically built instruction strings.
+
+### Added
+- Optional `exposure=` on toolset checks and adapters for declared non-tool agent context.
+- Regression tests for approval mutation, replay, indirect lint findings and context exposure.
+
+### Documentation
+- Clarify heuristic coverage, trusted action classes, replay-store assumptions and token context binding.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

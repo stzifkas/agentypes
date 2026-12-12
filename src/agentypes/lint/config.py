@@ -1,17 +1,4 @@
-"""Configuration from ``[tool.agentypes.lint]`` in pyproject.toml.
-
-Example::
-
-    [tool.agentypes.lint]
-    select = ["AT"]                 # codes or prefixes, default: all AT rules
-    ignore = ["AT006"]
-    extend-exclude = ["migrations"]
-    severity = { AT004 = "error" }
-    brands = ["CustomerEmail"]      # brands declared outside the linted paths
-    sanitizer-decorators = ["validator"]
-    tool-decorators = ["my_tool"]
-    prompt-kwargs = ["preamble"]
-"""
+"""Configuration from [tool.agentypes.lint] in pyproject.toml."""
 
 from __future__ import annotations
 

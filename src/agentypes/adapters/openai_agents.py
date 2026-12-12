@@ -10,9 +10,11 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("agentypes.adapters.openai_agents needs: pip install 'agentypes[openai-agents]'") from e
 
-from ..effects import UNLABELED, check_toolset, spec_of
+from ..effects import UNLABELED, Exposure, check_toolset, spec_of
 
 
-def tools(*fns: Callable[..., Any], allow_unlabeled: bool = False) -> list[FunctionTool]:
-    check_toolset(fns, allow_unlabeled=allow_unlabeled)
+def tools(
+    *fns: Callable[..., Any], allow_unlabeled: bool = False, exposure: Exposure = Exposure.NONE
+) -> list[FunctionTool]:
+    check_toolset(fns, allow_unlabeled=allow_unlabeled, exposure=exposure)
     return [function_tool(fn, needs_approval=(spec_of(fn) or UNLABELED).requires_approval) for fn in fns]

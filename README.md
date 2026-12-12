@@ -2,17 +2,17 @@
 
 Make unsafe LLM-agent code a type error.
 
-agentypes encodes agent-safety rules in ordinary Python types, so the checkers you already run (pyright, ty, mypy) reject code that lets model output reach a dangerous argument, puts runtime text in a system prompt, or runs a consequential action without approval. A small linter and a build-time policy check cover what types cannot see.
+agentypes encodes agent-safety rules in ordinary Python types. Existing checkers can reject common unsafe flows through typed boundaries; a linter and a toolset policy check cover additional patterns.
 
 **Principle:** plain `str` is untrusted. Trust is a type you have to earn.
 
-> Status: alpha (0.x). The public API is listed in `tests/test_public_api.py`; breaking changes bump the minor version and are listed in the [changelog](CHANGELOG.md).
+> Status: alpha (0.x). Not a security sandbox. The public API is listed in `tests/test_public_api.py`; breaking changes bump the minor version and are listed in the [changelog](CHANGELOG.md).
 
 ## Install
 
 ```
-pip install agentypes                       # core, no dependencies
-pip install "agentypes[pydantic-ai]"        # or [openai-agents], [langchain], [mcp], [pydantic]
+pip install -e .                           # from a local checkout
+pip install -e ".[pydantic-ai]"             # or [openai-agents], [langchain], [mcp], [pydantic]
 ```
 
 Python 3.11 to 3.14.
@@ -99,7 +99,7 @@ A runnable version is in [`examples/support_agent.py`](examples/support_agent.py
 | `@tool_spec` + adapters | destructive tools without approval; private data + untrusted input + external comms in one agent | AP001 to AP003 when the agent is built |
 | `parse_args()` | the `Any` from `json.loads(tool_call.arguments)` that switches checking off | types |
 
-Checker support, measured by `tests/run_checkers.py` on every CI run:
+Checker support on the original type-case fixtures (`tests/run_checkers.py`):
 
 | | pyright | ty | mypy |
 |---|---|---|---|
@@ -153,7 +153,7 @@ As a pre-commit hook:
 
 ## Limits
 
-Types check your code, not the model. Fenced data lowers prompt-injection success but does not prevent it; the guarantees come from brands at sinks, approvals and splitting agents. `cast`, `# type: ignore`, `Any` and `unsafe_text()` are bypasses that review must catch. Details are in the [threat model](docs/threat-model.md).
+Types check your code, not the model. Fencing is not a security boundary. The linter is heuristic, and toolset policy checks only declared exposure, including non-tool context supplied via `exposure=`. `cast`, `# type: ignore`, `Any` and `unsafe_text()` are bypasses that review must catch. Details are in the [threat model](docs/threat-model.md).
 
 ## Contributing and security
 

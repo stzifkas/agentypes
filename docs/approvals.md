@@ -51,7 +51,9 @@ token = grant(IssueRefund(order_id, amount_cents), approver=user.id).seal(KEY)
 graph.invoke(Command(resume={"token": token}), config=thread_config)
 ```
 
-Because the arguments travel inside the signed token, the node executes exactly what the human saw. A token for a different order, a different amount or a different action type is rejected.
+The signature binds the token's action type and arguments. Altering those fields invalidates the signature, but a valid token for another order can still be presented to this node. If the workflow expects a particular order, tenant or operation, compare that context against `approved.action` before consuming the approval. Include any required context identifiers in the action itself.
+
+Approvals snapshot the action at grant time. Reading `approved.action` or calling `use()` returns a detached copy; modifying the original or the returned copy does not modify the approved snapshot. Action classes and their copy hooks must be trusted. Sealing accepts lossless JSON fields only (finite numbers, strings, booleans, null, lists and string-keyed dictionaries).
 
 ## Single use across processes
 

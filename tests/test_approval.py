@@ -136,3 +136,86 @@ def test_audit_log_has_no_action_arguments(caplog: pytest.LogCaptureFixture) -> 
     assert events == ["granted", "used"]
     assert "secret-order" not in caplog.text
     assert all("secret-order" not in str(r.agentypes) for r in caplog.records)  # type: ignore[attr-defined]
+
+
+@dataclass(frozen=True)
+class BatchRefund(Action):
+    orders: list[dict[str, int]]
+
+
+def test_approval_metadata_cannot_be_reassigned() -> None:
+    approval = grant(IssueRefund("o-1", 100), approver="desk")
+    for field, value in (
+        ("action", IssueRefund("o-1", 100_000)),
+        ("nonce", "new-nonce"),
+        ("expires_at", 1e15),
+        ("issued_at", 0),
+        ("approver", "model"),
+    ):
+        with pytest.raises((AttributeError, TypeError)):
+            setattr(approval, field, value)
+    assert approval.use().amount_cents == 100
+    with pytest.raises(ApprovalReused):
+        approval.use()
+
+
+def test_mutable_arguments_are_snapshotted() -> None:
+    original = BatchRefund([{"amount": 100}])
+    approval = grant(original, approver="desk")
+    original.orders[0]["amount"] = 100_000
+    approval.action.orders[0]["amount"] = 200_000
+    restored = unseal(approval.seal(KEY), BatchRefund, key=KEY)
+    assert restored.action.orders == [{"amount": 100}]
+    result = approval.use()
+    result.orders[0]["amount"] = 300_000
+    assert approval.action.orders == [{"amount": 100}]
+
+
+def test_seal_rejects_lossy_json_types() -> None:
+    @dataclass(frozen=True)
+    class TupleAction(Action):
+        values: tuple[int, ...]
+
+    with pytest.raises(ApprovalInvalid, match="JSON"):
+        grant(TupleAction((1, 2)), approver="desk").seal(KEY)
+
+
+def test_clock_override_cannot_revive_expired_approval(monkeypatch: pytest.MonkeyPatch) -> None:
+    approval = grant(DeleteAccount("c1"), approver="desk")
+    monkeypatch.setattr("agentypes.approval.time.time", lambda: approval.expires_at + 1)
+    with pytest.raises(ApprovalExpired):
+        approval.use(now=approval.issued_at)
+
+
+def test_unseal_rejects_changed_constructor_arguments() -> None:
+    @dataclass(frozen=True)
+    class Normalized(Action):
+        amount: int
+
+    approval = grant(Normalized(100), approver="desk")
+    token = approval.seal(KEY)
+    original_init = Normalized.__init__
+
+    def changed_init(self: Normalized, amount: int) -> None:
+        original_init(self, amount + 1)
+
+    Normalized.__init__ = changed_init  # type: ignore[method-assign]
+    with pytest.raises(ApprovalInvalid, match="differs"):
+        unseal(token, Normalized, key=KEY)
+
+
+def test_unseal_detects_mutation_of_constructor_input() -> None:
+    approval = grant(BatchRefund([{"amount": 100}]), approver="desk")
+    token = approval.seal(KEY)
+    original_init = BatchRefund.__init__
+
+    def changed_init(self: BatchRefund, orders: list[dict[str, int]]) -> None:
+        orders[0]["amount"] += 1
+        original_init(self, orders)
+
+    BatchRefund.__init__ = changed_init  # type: ignore[method-assign]
+    try:
+        with pytest.raises(ApprovalInvalid, match="differs"):
+            unseal(token, BatchRefund, key=KEY)
+    finally:
+        BatchRefund.__init__ = original_init  # type: ignore[method-assign]

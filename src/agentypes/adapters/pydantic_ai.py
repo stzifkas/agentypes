@@ -1,5 +1,4 @@
-"""Pydantic AI: sets Tool(requires_approval=...) from @tool_spec, plus
-annotations=ToolAnnotations(...) on Pydantic AI versions that have them."""
+"""Derive Pydantic AI tool approval and annotation settings from tool specs."""
 
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("agentypes.adapters.pydantic_ai needs: pip install 'agentypes[pydantic-ai]'") from e
 
-from ..effects import UNLABELED, check_toolset, spec_of
+from ..effects import UNLABELED, Exposure, check_toolset, spec_of
 
 # ToolAnnotations arrived after Pydantic AI 2.0; approval gating works without it.
 _ToolAnnotations: Any = getattr(importlib.import_module("pydantic_ai.tools"), "ToolAnnotations", None)
@@ -22,8 +21,10 @@ def supports_annotations() -> bool:
     return _ToolAnnotations is not None
 
 
-def tools(*fns: Callable[..., Any], allow_unlabeled: bool = False) -> list[Tool[Any]]:
-    check_toolset(fns, allow_unlabeled=allow_unlabeled)
+def tools(
+    *fns: Callable[..., Any], allow_unlabeled: bool = False, exposure: Exposure = Exposure.NONE
+) -> list[Tool[Any]]:
+    check_toolset(fns, allow_unlabeled=allow_unlabeled, exposure=exposure)
     out: list[Tool[Any]] = []
     for fn in fns:
         spec = spec_of(fn) or UNLABELED

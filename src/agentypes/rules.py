@@ -1,9 +1,4 @@
-"""Single registry of every check agentypes performs, with standard mappings.
-
-``AT`` codes come from the linter (static), ``AP`` codes from the toolset
-policy (raised when an agent is built). OWASP IDs refer to the OWASP Top 10
-for Agentic Applications 2026; CWE IDs to MITRE's CWE list.
-"""
+"""Static and policy rule registry with OWASP and CWE mappings."""
 
 from __future__ import annotations
 

@@ -60,7 +60,7 @@ Brands declared in files you do not lint can be listed in `brands = [...]` in th
 
 **self-approval** | error | ASI03 | CWE-863
 
-`grant()` is called inside a function the model can call (a framework tool or a `@tool_spec` function). The model could then approve its own actions. Call `grant()` only in human-in-the-loop code: the handler for your approval UI, an interrupt resume, a policy engine.
+`grant()` is called directly or through same-module, directly named helpers inside a function the model can call (a framework tool or a `@tool_spec` function). The model could then approve its own actions. Call `grant()` only in human-in-the-loop code: the handler for your approval UI, an interrupt resume, a policy engine.
 
 ```python
 @tool_spec(effects=DESTRUCTIVE)
@@ -80,6 +80,8 @@ An instruction slot is built from runtime text: an f-string, `+`, `%` or `.forma
 Agent(instructions=f"Help {user.name} with {ticket}")  # AT003
 Agent(instructions=Prompt.compose("Help the user with the ticket.", name=user.name, ticket=ticket))  # fine
 ```
+
+Simple assignments of these expressions are also tracked within a file. This is a conservative heuristic, not general taint analysis.
 
 Pyright and ty already reject `Prompt(non_literal)` through `LiteralString`; this rule also covers mypy, which does not enforce `LiteralString`, and framework arguments typed as plain `str`. Extra argument names can be added with `prompt-kwargs`.
 
@@ -140,3 +142,5 @@ def purge_cache() -> str: ...
 **lethal-trifecta** | error | ASI01, ASI02 | CWE-200
 
 One agent holds a tool with access to private data, a tool that brings in untrusted content (anything returning `Fenced`, or labelled `UNTRUSTED_INPUT`) and a tool that can communicate externally. Text injected through the second can make the agent use the first and third to send your data out. Split the work across agents so that none holds all three, or drop a leg. The error lists which tools supply which leg.
+
+Agent context can contribute exposure via `check_toolset(tools, exposure=Exposure.UNTRUSTED_INPUT)` or the equivalent adapter keyword. Declare conversation history, retrieved documents and other non-tool sources explicitly.

@@ -1,11 +1,4 @@
-"""Untrusted text: content that someone other than you controls.
-
-Plain ``str`` is already "unknown provenance" and cannot reach a sink that
-requires a brand. ``Untrusted`` is stricter: it is not a ``str`` at all, so it
-cannot be concatenated, formatted, logged by accident or passed where ``str``
-is expected. Wrap third-party content in it at the edge (tool results, fetched
-pages, emails, retrieved chunks, model output you feed back into a prompt).
-"""
+"""Explicit wrappers for untrusted text; implicit string conversion is blocked."""
 
 from __future__ import annotations
 

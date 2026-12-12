@@ -1,12 +1,4 @@
-"""Prompts: text that is allowed to steer a model.
-
-``Prompt`` is a ``str`` subclass, so every framework accepts it, but your own
-code can require it where a plain ``str`` would be a mistake (system prompts,
-instructions, prompts to a privileged model). It is built only from source-code
-literals plus *fenced* runtime data. Fencing (random per-prompt tag, tag
-stripped from the data) follows Microsoft's Spotlighting technique. It lowers
-injection success; it does not make the model immune.
-"""
+"""Literal instructions and fenced data. Fencing is not a security boundary."""
 
 from __future__ import annotations
 

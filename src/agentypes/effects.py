@@ -1,12 +1,4 @@
-"""What a tool can do, declared once, enforced when the toolset is built.
-
-``Effects`` mirrors MCP's tool annotations field for field, with MCP's
-worst-case defaults (an unannotated tool is assumed to be writable,
-destructive, non-idempotent and open-world). ``Exposure`` labels the three
-legs of the "lethal trifecta": private data, untrusted input, external
-communication. An agent holding all three can be steered by injected text
-into sending your data out, so ``check_toolset`` refuses that combination.
-"""
+"""Declared tool effects and agent exposure, checked at construction time."""
 
 from __future__ import annotations
 
@@ -76,8 +68,7 @@ class ToolSpec:
         }
 
 
-# Unlabeled tools: worst-case effects (so approval stays on), unknown exposure.
-# They are reported as AP001 unless allow_unlabeled=True; they do not count toward AP003.
+# Unlabeled tools have worst-case effects but unknown exposure.
 UNLABELED = ToolSpec(UNKNOWN, Exposure.NONE, requires_approval=True)
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -130,12 +121,17 @@ class PolicyError(Exception):
         super().__init__("\n".join(str(v) for v in violations))
 
 
-def find_violations(tools: Iterable[Callable[..., Any]], *, allow_unlabeled: bool = False) -> list[Violation]:
+def find_violations(
+    tools: Iterable[Callable[..., Any]], *, allow_unlabeled: bool = False, exposure: Exposure = Exposure.NONE
+) -> list[Violation]:
     """Return toolset policy violations without raising."""
     found: list[Violation] = []
-    combined = Exposure.NONE
+    combined = exposure
     legs = (Exposure.PRIVATE_DATA, Exposure.UNTRUSTED_INPUT, Exposure.EXTERNAL_COMMS)
     holders: dict[Exposure, list[str]] = {leg: [] for leg in legs}
+    for leg in legs:
+        if leg in exposure:
+            holders[leg].append("<agent context>")
     for fn in tools:
         name = getattr(fn, "__name__", repr(fn))
         spec = spec_of(fn)
@@ -169,10 +165,12 @@ def find_violations(tools: Iterable[Callable[..., Any]], *, allow_unlabeled: boo
     return found
 
 
-def check_toolset(tools: Iterable[Callable[..., Any]], *, allow_unlabeled: bool = False) -> None:
+def check_toolset(
+    tools: Iterable[Callable[..., Any]], *, allow_unlabeled: bool = False, exposure: Exposure = Exposure.NONE
+) -> None:
     """Raise PolicyError if the toolset is unsafe. Call when the agent is built,
     so a bad combination fails at startup and in tests, not in production."""
-    found = find_violations(tools, allow_unlabeled=allow_unlabeled)
+    found = find_violations(tools, allow_unlabeled=allow_unlabeled, exposure=exposure)
     if found:
         raise PolicyError(found)
 

@@ -18,21 +18,25 @@ The attacker controls some text that reaches a model: web pages, emails, documen
 
 ## Guarantees
 
-These hold for code that type-checks under pyright or ty (or mypy plus `agentypes-lint`), passes `agentypes-lint` with no errors, builds its agents through `check_toolset` or an adapter, and has no `cast`, `# type: ignore`, `Any` or `unsafe_text()` on the path in question.
+These are intended properties of code that uses the library at its trust boundaries. Type checking and linting are necessary but not sufficient: the AST checks are heuristic, tool declarations must be accurate, and the trusted application must consume approvals at the privileged operation. The table describes the covered cases, not a proof of arbitrary Python programs.
 
 | | Guarantee | Mechanism |
 |---|---|---|
-| G1 | A function parameter typed with a brand only receives values produced by a `@sanitizer` function. | Type checker + AT001, AT005 |
-| G2 | A parameter typed `Prompt` only receives text written in your source code, with runtime data confined to fenced blocks. | `LiteralString` in pyright/ty, AT003 |
-| G3 | A function taking `Approved[A]` only runs with an approval for exactly an `A`, with the arguments that were approved, before it expires, once per approval store. | Type checker + runtime checks in `use()` |
+| G1 | Brand creation outside a sanitizer is flagged in supported syntax. | Type checker + AT001, AT005 |
+| G2 | Literal instructions and explicit fenced data are supported; common dynamic construction is flagged. | `LiteralString` in pyright/ty, AT003 |
+| G3 | `use()` returns a detached copy of the approved action before expiry, at most once per shared store. | Type checker + runtime checks in `use()` |
 | G4 | A sealed approval cannot be forged or altered without the signing key. | HMAC-SHA256, constant-time comparison |
-| G5 | An agent built through agentypes has the framework's approval gate on for every tool declared destructive, and no agent holds all three trifecta legs as declared. | `check_toolset` (AP001 to AP003), adapters |
+| G5 | Adapters enable approval for declared destructive tools unless explicitly waived; AP003 rejects the declared combined tool and agent-context exposure. | `check_toolset` (AP001 to AP003), adapters |
 | G6 | Third-party text wrapped in `Untrusted` cannot be implicitly converted to `str`, formatted, concatenated or JSON-encoded. | Type checker + runtime `TypeError` |
 
 ## Not guaranteed
 
-* **Model behaviour.** Fencing data in random-tag blocks lowers prompt-injection success; it does not prevent it. A model reading injected text can still give a wrong *answer*. The structural guarantees (G1, G3, G5) are what stop it from *doing* harm.
+* **Model behaviour.** Fencing data in random-tag blocks lowers prompt-injection success; it does not prevent it. A model reading injected text can still give a wrong *answer*. The structural checks reduce the available harmful paths when the application correctly uses them.
 * **Honest labels.** A tool declared `READ_ONLY` that writes, or a sanitizer that accepts anything, defeats the checks built on it. Review labels and sanitizers like security code.
+* **Incomplete static analysis.** AT002 follows direct calls to uniquely named module-level helpers in the same file. AT003 tracks common string-building expressions through simple assignments. Neither resolves arbitrary imports, aliases, dynamic dispatch, control flow or inter-module data flow. False positives and negatives are possible.
+* **Undeclared exposure.** AP003 cannot infer conversation history, user input, retrieved data or other agents. Declare these with `exposure=` on the toolset or adapter. Unlabeled tools have unknown exposure.
+* **Approval context.** Signed tokens bind the action fields and type, not a separate workflow, tenant or recipient session. Bind such identifiers in the action and enforce them at the sink.
+* **Trusted action classes.** In-process snapshots depend on correct `deepcopy` behaviour. Python introspection, private attributes and arbitrary application code are not a security sandbox.
 * **Escape hatches.** `cast`, `# type: ignore`, `Any`, `untrusted._text`, `# noqa` and code outside the type-checked tree are all invisible bypasses. Track them in review; grep for them in CI.
 * **Code paths agentypes never sees.** Framework defaults, prompts set in configuration files, tools registered without an adapter.
 * **Single use across processes** unless every executor shares one `ApprovalStore` (see [approvals](approvals.md)).
